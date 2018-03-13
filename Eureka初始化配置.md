@@ -1,156 +1,81 @@
-如果是pom工程 可以再parent工程中 添加dependencyManagement 用来约束springclound版本  可以参照import scope
-    <dependencyManagement>
-        <dependencies>
-            <dependency>
-                <groupId>org.springframework.cloud</groupId>
-                <artifactId>spring-cloud-dependencies</artifactId>
-                <version>Camden.SR3</version>
-                <type>pom</type>
-                <scope>import</scope>
-            </dependency>
-        </dependencies>
-    </dependencyManagement>
 
+	1. Eureka
 
+		1. Eureka Environment的配置：
 
-Eureka配置
+eureka.environment: 字符串
+参考文档：
+https://github.com/Netflix/eureka/wiki/Configuring-Eureka
 
-引入依赖
-        <dependency>
-            <groupId>org.springframework.cloud</groupId>
-            <artifactId>spring-cloud-starter-eureka-server</artifactId>
-        </dependency>
-        <!--Eureka 登录验证  只要引入这个包 就会有密码如果在properties中没有配置会生成默认密码 -->
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-security</artifactId>
-        </dependency>
+	1. Eureka DataCenter的配置
 
-properties 配置
-server.port=8761
-#配置Eureka为server
-eureka.client.register-with-eureka=false
-eureka.client.fetch-registry=false
-#配置往Eureka 注册的url
-eureka.client.service-url.defaultZone=http://user:123456@localhost:8761/eureka
-#Eureka 配置密码
-security.basic.enabled=true
-security.user.name=user
-security.user.password=123456
-#健康检查  单机无法测试
-eureka.client.healthcheck.enabled=true
+eureka.datacenter: cloud
+https://github.com/Netflix/eureka/wiki/Configuring-Eureka
+这边说：配置-Deureka.datacenter=cloud，这样eureka将会知道是在AWS云上
 
-需要在启动类添加 @EnableEurekaServer   表明这是一个Eureka server
-@SpringBootApplication
-@EnableEurekaServer
-public class EurekaApplication {
-    public static void main(String[] args) {
-        SpringApplication.run(EurekaApplication.class, args);
-    }
-}
+	1. Eureka开启自我保护的提示
 
+EMERGENCY! EUREKA MAY BE INCORRECTLY CLAIMING INSTANCES ARE UP WHEN THEY'RE NOT. RENEWALS ARE LESSER THAN THRESHOLD AND HENCE THE INSTANCES ARE NOT BEING EXPIRED JUST TO BE SAFE.
 
-一些坑
+	1. Eureka注册服务慢的问题如何解决？
 
-只要引入security包 就会有密码 就算在properties文件中没有配置 也会有默认密码
- <dependency>
-     <groupId>org.springframework.boot</groupId>
-     <artifactId>spring-boot-starter-security</artifactId>
-</dependency>
+eureka.instance.leaseRenewalIntervalInSeconds
+参考文档：
+http://cloud.spring.io/spring-cloud-static/Camden.SR1/#_why_is_it_so_slow_to_register_a_service
+原文：
+Why is it so Slow to Register a Service?
+Being an instance also involves a periodic heartbeat to the registry (via the client’s serviceUrl) with default duration 30 seconds. A service is not available for discovery by clients until the instance, the server and the client all have the same metadata in their local cache (so it could take 3 heartbeats). You can change the period using eureka.instance.leaseRenewalIntervalInSeconds and this will speed up the process of getting clients connected to other services. In production it’s probably better to stick with the default because there are some computations internally in the server that make assumptions about the lease renewal period.
+翻译：
+作为实例还涉及到与注册中心的周期性心跳，默认持续时间为30秒（通过serviceUrl）。在实例、服务器、客户端都在本地缓存中具有相同的元数据之前，服务不可用于客户端发现（所以可能需要3次心跳）。你可以使用eureka.instance.leaseRenewalIntervalInSeconds 配置，这将加快客户端连接到其他服务的过程。在生产中，最好坚持使用默认值，因为在服务器内部有一些计算，他们对续约做出假设。
 
+	1. 如何解决Eureka Server不踢出已关停的节点的问题？
 
+server端:
+eureka.server.enable-self-preservation               （设为false，关闭自我保护主要）
+eureka.server.eviction-interval-timer-in-ms     清理间隔（单位毫秒，默认是60*1000）
+client端：
+eureka.client.healthcheck.enabled = true                          开启健康检查（需要spring-boot-starter-actuator依赖）
+eureka.instance.lease-renewal-interval-in-seconds =10              租期更新时间间隔（默认30秒）
+eureka.instance.lease-expiration-duration-in-seconds =30  租期到期时间（默认90秒）
+示例：
+服务器端配置：
+eureka:
+    server:
+        enableSelfPreservation: false
+        evictionIntervalTimerInMs: 4000
+客户端配置：
+eureka:
+    instance:
+        leaseRenewalIntervalInSeconds: 10
+        leaseExpirationDurationInSeconds: 30
+注意：
+更改Eureka更新频率将打破服务器的自我保护功能
+https://github.com/spring-cloud/spring-cloud-netflix/issues/373
 
+	1. Eureka配置instanceId显示IP
 
+eureka:
+  client:
+    serviceUrl:
+      defaultZone: http://localhost:8761/eureka/
+  instance:
+    preferIpAddress: true
+    instance-id: ${spring.cloud.client.ipAddress}:${server.port}
 
+	1. Eureka配置最佳实践总结
 
+https://github.com/spring-cloud/spring-cloud-netflix/issues/203
 
+	1. Ribbon
 
+		1. 自定义配置时，@Configuration和@ComponentScan包不应重叠
+		2. 使用RestTemplate时，想要获得一个List时，应该用数组，而不应该直接用List
 
 
+	1. Feign
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+		1. 自定义配置时，@Configuration和@ComponentScan包不应重叠
+		2. @FeignClient所在的接口中，不支持@GetMapping等组合注解
+		3. 使用@PathVariable时，需要指定其value
+		4. Feign暂不支持复杂对象作为一个参数
 
